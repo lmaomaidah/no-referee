@@ -543,7 +543,7 @@ const short = k => k.length > 12 ? `${k.slice(0, 4)}…${k.slice(-4)}` : k
 const params = new URLSearchParams(location.search)
 let game, keys, at = 0, playing = false, showChat = true, run = 0, speed = 1
 const units = new Map()
-// Plays while the fire closes in. The Sound button mutes it, and the choice is remembered.
+// Starts when the fire first closes in and loops until the game ends. The Sound button mutes it, and the choice is remembered.
 const ryan = new Audio('ryan.mp3'); ryan.loop = true
 try { ryan.muted = localStorage.getItem('nr-mute') === '1' } catch {}
 
@@ -769,7 +769,6 @@ async function strike(e, view, knife) {
 /** Plays one round as a sequence the audience can follow. Stops if `run` moves on. */
 async function playRound(i) {
   const token = ++run, live = () => token === run
-  ryan.pause()
   at = Math.max(0, Math.min(game.rounds.length - 1, i))
   const round = game.rounds[at], prev = game.rounds[Math.max(at - 1, 0)].state, s = round.state
   const list = events(round, prev, s).sort((a, b) => ORDER.indexOf(a.a) - ORDER.indexOf(b.a))
@@ -787,7 +786,8 @@ async function playRound(i) {
   $('round-label').textContent = round.round === 0 ? 'Spawn' : `Round ${round.round}/${game.rounds.at(-1).round}`
 
   if (round.round === 0) { say('The tributes take their places'); await wait(1500); if (live()) draw(false); return }
-  if (round.round % 5 === 0) { ryan.currentTime = 0; ryan.play().catch(() => {}) }
+  // Once the fire has set in, the song loops until the game ends.
+  if (round.round % 5 === 0 || document.querySelector('#scene .fire.on')) { if (ryan.paused) ryan.play().catch(() => {}) } else ryan.pause()
   say(`Round ${round.round}`, round.round % 5 === 0 ? 'The fire closes in' : ''); await wait(1000); if (!live()) return
   say('Everyone secretly locks in a move', 'Each move is a signed hash. Nobody can see it or change it.'); await wait(1500); if (!live()) return
 
@@ -872,7 +872,7 @@ async function playRound(i) {
     $('fx').append(st)
     await wait(3000); if (!live()) return
   }
-  ryan.pause()
+  if (at === game.rounds.length - 1) ryan.pause()
   draw(false)
 }
 
