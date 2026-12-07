@@ -542,6 +542,8 @@ const short = k => k.length > 12 ? `${k.slice(0, 4)}…${k.slice(-4)}` : k
 const params = new URLSearchParams(location.search)
 let game, keys, at = 0, playing = false, showChat = true, run = 0, speed = 1
 const units = new Map()
+// Plays while the fire closes in. ryan.mp3 stays on this laptop: it is in .gitignore and .vercelignore, and nothing breaks without it.
+const ryan = new Audio('ryan.mp3'); ryan.loop = true
 
 const letter = k => String.fromCharCode(65 + keys.indexOf(k))
 const color = k => COLORS[keys.indexOf(k) % COLORS.length]
@@ -765,6 +767,7 @@ async function strike(e, view, knife) {
 /** Plays one round as a sequence the audience can follow. Stops if `run` moves on. */
 async function playRound(i) {
   const token = ++run, live = () => token === run
+  ryan.pause()
   at = Math.max(0, Math.min(game.rounds.length - 1, i))
   const round = game.rounds[at], prev = game.rounds[Math.max(at - 1, 0)].state, s = round.state
   const list = events(round, prev, s).sort((a, b) => ORDER.indexOf(a.a) - ORDER.indexOf(b.a))
@@ -782,6 +785,7 @@ async function playRound(i) {
   $('round-label').textContent = round.round === 0 ? 'Spawn' : `Round ${round.round}/${game.rounds.at(-1).round}`
 
   if (round.round === 0) { say('The tributes take their places'); await wait(1500); if (live()) draw(false); return }
+  if (round.round % 5 === 0) { ryan.currentTime = 0; ryan.play().catch(() => {}) }
   say(`Round ${round.round}`, round.round % 5 === 0 ? 'The fire closes in' : ''); await wait(1000); if (!live()) return
   say('Everyone secretly locks in a move', 'Each move is a signed hash. Nobody can see it or change it.'); await wait(1500); if (!live()) return
 
@@ -866,6 +870,7 @@ async function playRound(i) {
     $('fx').append(st)
     await wait(3000); if (!live()) return
   }
+  ryan.pause()
   draw(false)
 }
 
@@ -929,8 +934,8 @@ function draw() {
   $('round-label').textContent = round.round === 0 ? 'Spawn' : `Round ${round.round}/${game.rounds.at(-1).round}`
 }
 
-function go(i) { run++; at = Math.max(0, Math.min(game.rounds.length - 1, i)); draw() }
-function stop() { playing = false; $('play').textContent = 'Play' }
+function go(i) { ryan.pause(); run++; at = Math.max(0, Math.min(game.rounds.length - 1, i)); draw() }
+function stop() { ryan.pause(); playing = false; $('play').textContent = 'Play' }
 function toggle() {
   if (playing) { stop(); go(at); return }
   if (at === game.rounds.length - 1) go(0)
