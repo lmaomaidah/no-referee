@@ -180,7 +180,7 @@
   .wiz-side svg { width: 96px; height: 96px; filter: drop-shadow(3px 3px 0 #0006); }
   .wiz-side ol { margin: 0; padding: 0 0 0 22px; font-size: 15px; line-height: 1.8; text-shadow: 1px 1px 0 #0009; }
   .wiz-side li.on { font-weight: 700; color: #fff36b; }
-  .wiz-body { overflow: auto; color: var(--ink); }
+  .wiz-body { overflow: auto; overflow-x: hidden; color: var(--ink); }
   .page { padding: 18px 26px 8px; }
   .page h3 { margin: 0 0 12px; font: 700 clamp(28px, 4.4vw, 42px)/1.05 var(--ui); color: var(--title2); }
   .page p { max-width: 62ch; margin: 0 0 12px; font-size: 17px; }
@@ -255,6 +255,8 @@
   #tasks { display: flex; gap: 6px; flex: 1; min-width: 0; overflow: hidden; }
   #tasks button { flex: 0 1 200px; min-width: 0; height: 32px; padding: 0 10px; font: 400 15px/1 var(--ui); color: #fff; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: #3c74e0; border: 1px solid #1a3f9e; border-radius: 3px; }
   #tasks button.front { background: #1e4bb0; box-shadow: inset 1px 1px 3px #0009; }
+  #fs { height: 32px; padding: 0 12px; font: 400 15px/1 var(--ui); color: #fff; white-space: nowrap; background: #3c74e0; border: 1px solid #1a3f9e; border-radius: 3px; }
+  #fs:hover { background: #4a82ee; }
   #clock { height: 100%; display: flex; align-items: center; padding: 0 14px; font: 400 22px/1 var(--mono); color: #fff; background: #1590e6; border-left: 2px solid #0b5fae; }
   #start-menu { position: fixed; z-index: 101; left: 0; bottom: 42px; width: min(310px, 100vw); overflow: hidden; background: #fff; border: 3px solid var(--title2); border-radius: 8px 8px 0 0; box-shadow: 4px 4px 0 #0005; }
   #start-menu .head { display: flex; align-items: center; gap: 10px; padding: 10px 12px; font: 700 18px/1.1 var(--ui); color: #fff; background: linear-gradient(var(--title), var(--title2)); }
@@ -321,13 +323,31 @@
   @keyframes glow { to { box-shadow: 0 0 0 3px #ff5a3655, 0 0 14px #ff5a36aa; } }
   #board.quake { animation: quake .7s; }
   @keyframes quake { 15%, 55% { transform: translate(-6px, 2px) rotate(-.4deg); } 35%, 75% { transform: translate(6px, -2px) rotate(.4deg); } 90% { transform: translate(-2px, 0); } }
+
+  /* Desktop motion. One boot sequence on load; everything else answers a click. */
+  .boot #taskbar { animation: bar-up .4s steps(6) both; }
+  .boot #icons > * { animation: icon-in .4s cubic-bezier(.2, 1.5, .4, 1) both; animation-delay: calc(.3s + var(--i) * 70ms); }
+  .boot #arena:not([hidden]) { animation: winopen .3s ease-out 1s both; }
+  @keyframes bar-up { from { transform: translateY(100%); } }
+  @keyframes icon-in { from { opacity: 0; transform: translateY(-28px) scale(.6); } }
+  .zoom { position: fixed; z-index: 120; pointer-events: none; border: 2px dashed #fff; outline: 1px solid #0006; }
+  #start-menu:not([hidden]) { transform-origin: bottom left; animation: menu-up .2s steps(4) both; }
+  @keyframes menu-up { from { transform: scaleY(.25); opacity: .3; } }
+  #tasks button.new { animation: task-in .25s cubic-bezier(.2, 1.5, .4, 1) both; }
+  @keyframes task-in { from { transform: scale(.4); opacity: 0; } }
+  #tip { animation: tip-in .2s ease-out both; }
+  @keyframes tip-in { from { opacity: 0; transform: translateY(8px); } }
+  #notice:not([hidden]) { animation: slidein .3s ease-out both; }
+  :is(.btn, .menu button, .controls button, #tasks button, #start-btn, .tb):active { translate: 0 1px; }
+  .attack { transition: transform .12s, box-shadow .12s; }
+  .attack:active { transform: scale(.98); }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: .01s !important; animation-iteration-count: 1 !important; transition-duration: .01s !important; }
-    .stamp, .bubble, :where(.unit) svg.body, .menu #go-live, #board.quake { animation: none; }
+    .boot *, .stamp, .bubble, :where(.unit) svg.body, .menu #go-live, #board.quake { animation: none; }
   }
 </style>
 </head>
-<body>
+<body class="boot">
 <canvas id="wall" width="320" height="180" aria-hidden="true"></canvas>
 
 <div id="desk">
@@ -501,6 +521,7 @@
 <footer id="taskbar">
   <button id="start-btn" aria-haspopup="true" aria-expanded="false"><span data-icon="flame"></span>Play</button>
   <div id="tasks"></div>
+  <button id="fs" data-act="fullscreen">Full screen</button>
   <span id="clock"></span>
 </footer>
 <div id="start-menu" hidden>
@@ -510,6 +531,7 @@
   <button data-open="cheat" data-icon="lens">Catch a cheater</button>
   <button data-open="brief" data-icon="help">How it works</button>
   <button data-act="tour" data-icon="swords">Show me around</button>
+  <button data-act="fullscreen" data-icon="expand" id="fs-menu">Full screen</button>
   <a data-icon="doc" href="https://github.com/lmaomaidah/no-referee/blob/main/docs/REPORT.pdf" target="_blank" rel="noopener">Technical report</a>
   <a data-icon="folder" href="https://github.com/lmaomaidah/no-referee" target="_blank" rel="noopener">Source code</a>
 </div>
@@ -1022,6 +1044,7 @@ function pixels(rows) {
   return `<svg viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">${r}</svg>`
 }
 const ICONS = {
+  expand: pixels(['kkkk....kkkk', 'kbbk....kbbk', 'kbk......kbk', 'kk........kk', '............', '............', '............', '............', 'kk........kk', 'kbk......kbk', 'kbbk....kbbk', 'kkkk....kkkk']),
   help: pixels(['..kkkkkkkk..', '.kbbbbbbbbk.', '.kbwwwwwwbk.', '.kbwkkkkwbk.', '.kbwwwwkwbk.', '.kbwwwkkwbk.', '.kbwwwkwwbk.', '.kbwwwwwwbk.', '.kbwwwkwwbk.', '.kbbbbbbbbk.', '.kppppppppk.', '..kkkkkkkk..']),
   swords: pixels(['k..........k', 'sk........ks', '.sk......ks.', '..sk....ks..', '...sk..ks...', '....skks....', '....kssk....', '...ks..sk...', '..dk....kd..', '.dd......dd.', 'dd........dd', 'd..........d']),
   flame: pixels(['.....r......', '....rr......', '....rrr..r..', '...rrorr.rr.', '..rroorrrrr.', '..rooyoorrr.', '.rrooyyoorr.', '.rooyyyyorr.', '.rooyyyyoor.', '.rrooyyoorr.', '..rrooooor..', '...rrrrrr...']),
@@ -1064,16 +1087,37 @@ function paintWall() {
 
 let zTop = 10
 const wins = () => [...document.querySelectorAll('.win')]
+const calm = matchMedia('(prefers-reduced-motion: reduce)')
+// The outline that flies between an icon or taskbar button and its window, like old desktops did.
+let lastSrc = null, lastSrcAt = 0
+addEventListener('pointerdown', e => { lastSrc = e.target.closest('button, a'); lastSrcAt = Date.now() }, true)
+function zoom(from, to) {
+  if (calm.matches || !from || !to || !from.width || !to.width) return
+  const z = el('div', 'zoom'), box = r => ({ left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` })
+  document.body.append(z)
+  z.animate([box(from), box(to)], { duration: 260, easing: 'steps(7, end)', fill: 'forwards' }).onfinish = () => z.remove()
+}
+const taskBtn = w => [...$('tasks').children].find(b => b.textContent === w.dataset.name)
+function minimize(w) { zoom(w.getBoundingClientRect(), taskBtn(w)?.getBoundingClientRect()); w.hidden = true; syncTasks() }
+let taskNames = new Set()
 function syncTasks(front) {
   $('tasks').replaceChildren(...wins().filter(w => !w.dataset.closed).map(w => {
-    const b = el('button', w === front && !w.hidden ? 'front' : '', w.dataset.name)
-    b.onclick = () => { if (w.hidden || Number(w.style.zIndex) !== zTop) openWin(w.id); else { w.hidden = true; syncTasks() } }
+    const b = el('button', `${w === front && !w.hidden ? 'front' : ''} ${taskNames.has(w.dataset.name) ? '' : 'new'}`.trim(), w.dataset.name)
+    b.onclick = () => { if (w.hidden || Number(w.style.zIndex) !== zTop) openWin(w.id); else minimize(w) }
     return b
   }))
+  taskNames = new Set([...$('tasks').children].map(b => b.textContent))
 }
 function focusWin(w) { w.style.zIndex = ++zTop; syncTasks(w) }
-function openWin(id) { const w = $(id); w.hidden = false; delete w.dataset.closed; focusWin(w) }
-function closeWin(id) { const w = $(id); w.hidden = true; w.dataset.closed = '1'; if (id === 'brief') remember(); syncTasks() }
+function openWin(id) {
+  const w = $(id), was = w.hidden, src = Date.now() - lastSrcAt < 600 ? lastSrc : null
+  w.hidden = false; delete w.dataset.closed; focusWin(w)
+  if (was && src && !w.contains(src)) zoom(src.getBoundingClientRect(), w.getBoundingClientRect())
+}
+function closeWin(id) {
+  const w = $(id)
+  if (!w.hidden) { const r = w.getBoundingClientRect(); zoom(r, new DOMRect(r.left + r.width * .4, r.top + r.height * .4, r.width * .2, r.height * .2)) }
+  w.hidden = true; w.dataset.closed = '1'; if (id === 'brief') remember(); syncTasks() }
 
 for (const w of wins()) {
   w.addEventListener('pointerdown', () => { if (Number(w.style.zIndex) !== zTop) focusWin(w) })
@@ -1096,13 +1140,18 @@ $('start-btn').onclick = () => menuOpen($('start-menu').hidden)
 const clock = () => { $('clock').textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }
 clock(); setInterval(clock, 15000)
 
-const ACTS = { live: goLive, saved: () => loadSaved(), tour: () => tour(0) }
+// Full screen hides the browser's tabs and address bar. Browsers only allow it after a click.
+function fullscreen() { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}) }
+const fsLabel = () => { for (const b of [$('fs'), $('fs-menu')]) b.lastChild.textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen' }
+addEventListener('fullscreenchange', fsLabel)
+if (!document.fullscreenEnabled) { $('fs').hidden = true; $('fs-menu').hidden = true }
+const ACTS = { live: goLive, saved: () => loadSaved(), tour: () => tour(0), fullscreen }
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-open], [data-act], [data-close], [data-min]')
   if (!e.target.closest('#start-menu, #start-btn')) menuOpen(false)
   if (!t) return
   if (t.hasAttribute('data-close')) closeWin(t.closest('.win').id)
-  else if (t.hasAttribute('data-min')) { t.closest('.win').hidden = true; syncTasks() }
+  else if (t.hasAttribute('data-min')) minimize(t.closest('.win'))
   else if (t.dataset.open) { openWin(t.dataset.open); if (t.dataset.open === 'brief') showPage(0) }
   else if (t.dataset.act) {
     const fromWizard = t.closest('#brief')
@@ -1119,7 +1168,9 @@ const pages = [...document.querySelectorAll('#brief .page')]
 let page = 0
 $('wiz-steps').replaceChildren(...pages.map(p => el('li', '', p.dataset.step)))
 function showPage(i) {
+  const from = page
   page = Math.max(0, Math.min(pages.length - 1, i))
+  if (page !== from && !calm.matches) pages[page].animate([{ opacity: 0, transform: `translateX(${page > from ? 32 : -32}px)` }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'ease-out' })
   pages.forEach((p, j) => { p.hidden = j !== page })
   $('wiz-steps').querySelectorAll('li').forEach((li, j) => { li.className = j === page ? 'on' : '' })
   $('wiz-count').textContent = `Step ${page + 1} of ${pages.length}`
@@ -1299,6 +1350,8 @@ function tour(i) {
 }
 
 paintWall()
+document.querySelectorAll('#icons > *').forEach((e, i) => e.style.setProperty('--i', i))
+setTimeout(() => document.body.classList.remove('boot'), 1800)
 syncTasks($('arena'))
 ;(async () => {
   const want = params.get('game')
