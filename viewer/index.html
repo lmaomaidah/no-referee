@@ -303,9 +303,27 @@
     main { padding: 10px; gap: 14px; }
   }
   @media (max-width: 880px) { main { grid-template-columns: minmax(0, 1fr); } #hint { display: none; } .bubble { font-size: 12px; } }
+
+  /* Extra motion: windows pop open, fighters breathe, the board shakes when the fire closes in. */
+  .win:not([hidden]) { animation: winopen .22s ease-out; }
+  @keyframes winopen { from { opacity: 0; transform: scale(.94) translateY(10px); } }
+  :where(.unit:not(.hiding)) svg.body { animation: idle 1.8s ease-in-out infinite alternate; }
+  :where(.unit:nth-child(2n)) svg.body { animation-delay: -.9s; }
+  @keyframes idle { to { transform: translateY(-4%) scaleY(1.03); } }
+  .tile { transition: fill .8s, stroke .8s; }
+  #banner:not([hidden]) { animation: drop .6s cubic-bezier(.2, 1.6, .4, 1) both; }
+  @keyframes drop { from { opacity: 0; transform: translateY(-60%) scale(.8); } }
+  #log > * { animation: slidein .3s ease-out both; }
+  @keyframes slidein { from { opacity: 0; transform: translateX(-12px); } }
+  .icon:hover svg, .icon:focus-visible svg { animation: hop .45s ease-out; }
+  @keyframes hop { 40% { transform: translateY(-8px) scale(1.08); } }
+  .menu #go-live { animation: glow 1.6s ease-in-out infinite alternate; }
+  @keyframes glow { to { box-shadow: 0 0 0 3px #ff5a3655, 0 0 14px #ff5a36aa; } }
+  #board.quake { animation: quake .7s; }
+  @keyframes quake { 15%, 55% { transform: translate(-6px, 2px) rotate(-.4deg); } 35%, 75% { transform: translate(6px, -2px) rotate(.4deg); } 90% { transform: translate(-2px, 0); } }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: .01s !important; animation-iteration-count: 1 !important; transition-duration: .01s !important; }
-    .stamp, .bubble { animation: none; }
+    .stamp, .bubble, :where(.unit) svg.body, .menu #go-live, #board.quake { animation: none; }
   }
 </style>
 </head>
@@ -748,6 +766,7 @@ function say(big, small = '') {
   const c = $('caption')
   c.hidden = false
   c.replaceChildren(document.createTextNode(big), el('small', '', small))
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) c.animate([{ opacity: 0, transform: 'translateY(40%)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'ease-out' })
 }
 function logLine(e) { $('log').append(el('div', `act ${e.a}`, e.text)); $('log').scrollTop = $('log').scrollHeight }
 function floatAt(cls, text, x, y) { const f = el('div', cls, text); spot(f, x, y); f.style.zIndex = 40; $('fx').append(f) }
@@ -787,6 +806,7 @@ async function playRound(i) {
 
   if (round.round === 0) { say('The tributes take their places'); await wait(1500); if (live()) draw(false); return }
   // Once the fire has set in, the song loops until the game ends.
+  if (round.round % 5 === 0) { $('board').classList.remove('quake'); void $('board').offsetWidth; $('board').classList.add('quake') }
   if (round.round % 5 === 0 || document.querySelector('#scene .fire.on')) { if (ryan.paused) ryan.play().catch(() => {}) } else ryan.pause()
   say(`Round ${round.round}`, round.round % 5 === 0 ? 'The fire closes in' : ''); await wait(1000); if (!live()) return
   say('Everyone secretly locks in a move', 'Each move is a signed hash. Nobody can see it or change it.'); await wait(1500); if (!live()) return
