@@ -357,6 +357,7 @@
             <button id="back">Back</button>
             <button id="step">Next round</button>
             <button id="speed">Speed: normal</button>
+            <button id="sound" aria-pressed="true">Sound: on</button>
             <p id="hint">Space plays or pauses. Arrow keys change the round.</p>
           </div>
           <p id="notice" hidden></p>
@@ -542,8 +543,9 @@ const short = k => k.length > 12 ? `${k.slice(0, 4)}…${k.slice(-4)}` : k
 const params = new URLSearchParams(location.search)
 let game, keys, at = 0, playing = false, showChat = true, run = 0, speed = 1
 const units = new Map()
-// Plays while the fire closes in. ryan.mp3 stays on this laptop: it is in .gitignore and .vercelignore, and nothing breaks without it.
+// Plays while the fire closes in. The Sound button mutes it, and the choice is remembered.
 const ryan = new Audio('ryan.mp3'); ryan.loop = true
+try { ryan.muted = localStorage.getItem('nr-mute') === '1' } catch {}
 
 const letter = k => String.fromCharCode(65 + keys.indexOf(k))
 const color = k => COLORS[keys.indexOf(k) % COLORS.length]
@@ -977,6 +979,9 @@ function start(data) {
 $('play').onclick = toggle
 $('back').onclick = () => { stop(); go(at - 1) }
 $('step').onclick = () => { stop(); playRound(at + 1) }
+const soundLabel = () => { $('sound').textContent = ryan.muted ? 'Sound: off' : 'Sound: on'; $('sound').setAttribute('aria-pressed', !ryan.muted) }
+soundLabel()
+$('sound').onclick = () => { ryan.muted = !ryan.muted; soundLabel(); try { localStorage.setItem('nr-mute', ryan.muted ? '1' : '0') } catch {} }
 $('speed').onclick = e => { speed = speed === 1 ? 2.5 : 1; e.target.textContent = speed === 1 ? 'Speed: normal' : 'Speed: fast' }
 $('timeline').oninput = e => { stop(); go(Number(e.target.value)) }
 $('chat-toggle').onclick = e => { showChat = !showChat; e.target.textContent = showChat ? 'Hide chat' : 'Show chat'; go(at) }
